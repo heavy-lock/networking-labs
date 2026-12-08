@@ -1,14 +1,13 @@
 # HEAVYLOCK — Networking Lab 02: IPv4 Addressing and Subnetting
 
-> **HEAVYLOCK — NETWORKING LABS**
->
-> Learn by doing. Understand why things work, why they fail, and how to troubleshoot them.
->
-> **UNDERSTAND → EXPERIMENT → BREAK → TROUBLESHOOT**
+🇬🇧 [Read the English version](README.md)
+
+> [!NOTE]
+> **Niveau :** Débutant · **Durée estimée :** 1 h 30 à 2 h · **Environnement :** Linux (Ubuntu 22.04 / 24.04, Debian 12 / 13)
 
 ---
 
-## 🎯 1. Objectif du laboratoire
+## 🎯 Objectif du laboratoire
 
 Dans ce laboratoire, tu vas construire trois réseaux IPv4 indépendants contenant chacun trois machines.
 
@@ -38,21 +37,44 @@ Tu vas également provoquer volontairement des erreurs pour comprendre pourquoi 
 
 ---
 
-## 🧰 2. Prérequis
+## ⭐ Les notions essentielles
 
-Ce laboratoire est compatible avec :
+Si tu ne devais retenir que quelques idées :
+
+1. Une adresse IPv4 identifie une machine au niveau IP.
+2. Le masque détermine le réseau auquel appartient une adresse.
+3. L'adresse réseau identifie un sous-réseau.
+4. Les adresses MAC sont nécessaires aux communications Ethernet.
+5. Une mauvaise configuration IP ou un mauvais masque peuvent empêcher une communication.
+
+---
+
+## 🧭 Présentation du laboratoire
+
+| Partie | Sujet | Ce que tu vas faire |
+|---|---|---|
+| **Niveau 1** | Construction du réseau | Créer trois bridges et neuf namespaces réseau. |
+| **Niveau 2** | Configuration IPv4 | Attribuer des adresses MAC et IPv4 aux machines. |
+| **Niveau 3** | Tests de communication | Tester les communications entre machines du même réseau et de réseaux différents. |
+| **BREAK** | Pannes réseau | Introduire volontairement des erreurs d'adressage IP et de masque. |
+| **TROUBLESHOOT** | Ton propre réseau | Calculer la configuration réseau de ton ordinateur. |
+
+---
+
+## 🧰 Avant de commencer
+
+**Ce dont tu as besoin :**
 
 - Ubuntu 22.04 / 24.04
 - Debian 12 / 13
+- Un terminal avec les droits `sudo`.
 
-Les outils nécessaires sont :
+**Outils nécessaires :**
 
 - `iproute2` : gestion des interfaces réseau, bridges et namespaces.
 - `iputils-ping` : test de connectivité.
 
-Si nécessaire, installe-les :
-
-🧪 **À exécuter :**
+**Installation si un outil est manquant :**
 
 ```bash
 sudo apt update
@@ -63,13 +85,29 @@ Aucune machine virtuelle complète n'est nécessaire. Nous allons utiliser les *
 
 ---
 
-## 🗺️ 3. Comprendre le schéma du réseau
+## 📖 Légende
+
+| Symbole | Signification |
+|---|---|
+| 🎯 | Objectif du laboratoire |
+| 🧪 | Commande à exécuter |
+| 👀 | Résultat attendu ou possible |
+| 👁️ | Élément à observer |
+| 🧠 | Comprendre le résultat |
+| ✅ | Idée essentielle à retenir |
+| 🔎 | Pour aller plus loin |
+
+---
+
+# 🧱 Niveau 1 — Construction du réseau
+
+## 1️⃣ Comprendre le schéma réseau
 
 Avant de taper les commandes, prends le temps de consulter le schéma de notre laboratoire.
 
 Nous allons créer trois réseaux indépendants.
 
-### 🌐 Réseau 1 — 192.168.10.0/24
+### Réseau 1 — 192.168.10.0/24
 
 | Machine | Adresse IPv4 |
 |---|---|
@@ -79,7 +117,7 @@ Nous allons créer trois réseaux indépendants.
 
 **Bridge :** `br1`
 
-### 🌐 Réseau 2 — 192.168.20.0/24
+### Réseau 2 — 192.168.20.0/24
 
 | Machine | Adresse IPv4 |
 |---|---|
@@ -89,7 +127,7 @@ Nous allons créer trois réseaux indépendants.
 
 **Bridge :** `br2`
 
-### 🌐 Réseau 3 — 192.168.30.0/24
+### Réseau 3 — 192.168.30.0/24
 
 | Machine | Adresse IPv4 |
 |---|---|
@@ -99,7 +137,7 @@ Nous allons créer trois réseaux indépendants.
 
 **Bridge :** `br3`
 
-### 🧠 Comprendre les éléments du schéma
+### Comprendre les éléments du schéma
 
 **Linux Host**
 
@@ -133,7 +171,7 @@ Par exemple, pour PC1 :
 
 Les deux interfaces sont reliées entre elles comme les deux extrémités d'un câble.
 
-### ⚖️ Bridge et routeur : deux rôles différents
+### Bridge et routeur : deux rôles différents
 
 Un bridge connecte des machines dans un même segment Ethernet.
 
@@ -145,7 +183,7 @@ C'est volontaire : nous voulons d'abord comprendre comment communiquent les mach
 
 ---
 
-# 🧱 4. Créer les bridges
+## 2️⃣ Créer les bridges
 
 Nous allons créer trois bridges : `br1`, `br2` et `br3`.
 
@@ -161,7 +199,7 @@ sudo ip link set br2 up
 sudo ip link set br3 up
 ```
 
-### 🧠 Comprendre les commandes
+### Comprendre les commandes
 
 - `ip link add` crée une interface réseau.
 - `type bridge` indique que l'interface créée est un bridge.
@@ -176,11 +214,13 @@ Nous avons donc créé trois commutateurs Ethernet virtuels et les avons activé
 ip -br link show type bridge
 ```
 
-👁️ **Regarde uniquement :** les trois bridges avec l'état `UP`.
+👀 **Résultat attendu :**
+
+Tu dois retrouver les trois bridges avec l'état `UP`.
 
 ---
 
-# 🖥️ 5. Créer les neuf machines
+## 3️⃣ Créer les neuf machines
 
 Chaque machine sera représentée par un namespace.
 
@@ -210,15 +250,17 @@ Nous avons maintenant neuf environnements réseau isolés.
 ip netns list
 ```
 
-👁️ **Regarde uniquement :** tu dois retrouver les neuf machines.
+👀 **Résultat attendu :**
+
+Tu dois retrouver les neuf machines.
 
 ---
 
-# 🔌 6. Connecter les machines aux bridges
+## 4️⃣ Connecter les machines aux bridges
 
 Nous allons maintenant connecter chaque machine à son bridge.
 
-## 1️⃣ Comprendre la configuration de PC1
+### Comprendre la configuration de PC1
 
 Observe le schéma : PC1 appartient au réseau 1 et doit être connecté au bridge `br1`.
 
@@ -235,7 +277,7 @@ sudo ip netns exec pc1 ip link set lo up
 sudo ip netns exec pc1 ip link set eth0 up
 ```
 
-### 🧠 Comprendre chaque commande
+### Comprendre chaque commande
 
 **1. Créer le câble virtuel**
 
@@ -273,7 +315,7 @@ Ces commandes activent l'interface du côté Host, l'interface loopback de PC1 e
 
 PC1 est maintenant connecté au bridge `br1`.
 
-## 2️⃣ Appliquer la même procédure aux autres machines
+### Appliquer la même procédure aux autres machines
 
 Tu viens de comprendre la configuration de PC1.
 
@@ -356,7 +398,9 @@ sudo ip netns exec pc9 ip link set eth0 up
 
 ---
 
-# 🪪 7. Attribuer des adresses MAC
+# 🧱 Niveau 2 — Configuration des adresses MAC et IPv4
+
+## 5️⃣ Attribuer les adresses MAC
 
 Avant de configurer les adresses IPv4, nous allons nous occuper des adresses MAC.
 
@@ -370,7 +414,7 @@ Dans notre laboratoire, nous attribuons explicitement une adresse MAC unique à 
 
 Parce que chaque interface doit avoir une identité MAC distincte sur son réseau Ethernet. Des adresses identiques peuvent provoquer des conflits et empêcher la communication.
 
-## 1️⃣ Comprendre PC1
+### Comprendre PC1
 
 Pour PC1, nous allons utiliser :
 
@@ -384,14 +428,14 @@ La commande suivante attribue cette adresse MAC à son interface `eth0`.
 sudo ip -n pc1 link set eth0 address 02:00:00:00:10:01
 ```
 
-### 🧠 Explication
+Explication :
 
 - `-n pc1` indique que nous travaillons dans le namespace PC1.
 - `link set` modifie les propriétés de l'interface.
 - `eth0` désigne l'interface concernée.
 - `address` permet de définir son adresse MAC.
 
-## 2️⃣ Appliquer la même logique aux autres machines
+### Appliquer la même logique aux autres machines
 
 En suivant le schéma, chaque machine reçoit une adresse MAC unique.
 
@@ -422,18 +466,18 @@ sudo ip -n pc2 -br link
 sudo ip -n pc3 -br link
 ```
 
-👁️ **Regarde uniquement :** les adresses MAC. Elles doivent être différentes.
+👁️ **Regarde les adresses MAC :** elles doivent être différentes.
 
 > [!NOTE]
 > **À retenir :** Linux attribue normalement des adresses MAC automatiquement. Ici, nous les définissons explicitement pour garantir des adresses distinctes dans notre laboratoire.
 
 ---
 
-# 🌐 8. Attribuer les adresses IPv4
+## 6️⃣ Attribuer les adresses IPv4
 
 Nous arrivons maintenant à la configuration IPv4.
 
-## 1️⃣ Comprendre la configuration de PC1
+### Comprendre la configuration de PC1
 
 D'après le schéma, PC1 doit utiliser :
 
@@ -472,7 +516,7 @@ Pour PC1, cela donne :
 
 Tu viens de comprendre comment configurer l'adresse IPv4 d'une machine.
 
-## 2️⃣ Configurer les huit autres machines
+### Configurer les huit autres machines
 
 La procédure est exactement la même.
 
@@ -497,7 +541,7 @@ sudo ip -n pc8 addr add 192.168.30.20/24 dev eth0
 sudo ip -n pc9 addr add 192.168.30.30/24 dev eth0
 ```
 
-## 3️⃣ Vérifier la configuration de PC1
+### Vérifier la configuration de PC1
 
 🧪 **À exécuter :**
 
@@ -522,13 +566,15 @@ Tu peux remplacer `pc1` par le nom d'une autre machine pour vérifier sa configu
 
 ---
 
-# 🧪 9. Tester la communication
+# 🔬 Niveau 3 — Tester les communications réseau
+
+## 7️⃣ Tester la communication entre les machines
 
 Toutes les machines possèdent maintenant une adresse MAC unique et une adresse IPv4.
 
 Nous allons vérifier si elles peuvent communiquer.
 
-## 1️⃣ PC1 communique avec PC2
+### PC1 communique avec PC2
 
 🧪 **À exécuter :**
 
@@ -536,7 +582,7 @@ Nous allons vérifier si elles peuvent communiquer.
 sudo ip netns exec pc1 ping -c 4 192.168.10.20
 ```
 
-### 🧠 Explication
+Explication :
 
 - `ip netns exec pc1` exécute une commande dans PC1.
 - `ping` teste la connectivité avec ICMP.
@@ -558,7 +604,7 @@ Tu dois obtenir des réponses similaires à :
 
 Les temps affichés peuvent varier.
 
-### 🧠 Pourquoi ça fonctionne ?
+### Pourquoi ça fonctionne ?
 
 PC1 possède `192.168.10.10/24`.
 
@@ -575,7 +621,7 @@ PC2 peut recevoir les paquets et répondre.
 > [!IMPORTANT]
 > **La communication fonctionne parce que les deux machines appartiennent au même réseau IP et sont connectées au même segment Ethernet.**
 
-## 2️⃣ PC1 communique avec PC3
+### PC1 communique avec PC3
 
 🧪 **À exécuter :**
 
@@ -585,7 +631,7 @@ sudo ip netns exec pc1 ping -c 4 192.168.10.30
 
 La communication doit également fonctionner pour les mêmes raisons.
 
-## 3️⃣ PC1 essaie de joindre PC4
+### PC1 essaie de joindre PC4
 
 🧪 **À exécuter :**
 
@@ -601,7 +647,7 @@ Cette fois, la communication doit échouer.
 ping: connect: Le réseau n'est pas accessible
 ```
 
-### 🧠 Pourquoi ça ne fonctionne pas ?
+### Pourquoi ça ne fonctionne pas ?
 
 PC1 appartient au réseau :
 
@@ -622,10 +668,10 @@ Aucun routeur n'a été configuré entre ces réseaux.
 
 > [!IMPORTANT]
 > **Conclusion : dans notre architecture, seules les machines du même réseau peuvent communiquer.**
->
-> Pour permettre à PC1 de communiquer avec PC4, il faudrait mettre en place du routage.
->
-> Nous étudierons cette fonctionnalité dans notre prochain article consacré au routage IP et aux passerelles.
+
+Pour permettre à PC1 de communiquer avec PC4, il faudrait mettre en place du routage.
+
+Nous étudierons cette fonctionnalité dans notre prochain article consacré au routage IP et aux passerelles.
 
 ---
 
@@ -635,9 +681,7 @@ Maintenant que les communications fonctionnent, nous allons modifier volontairem
 
 L'objectif est de comprendre les conséquences d'une mauvaise adresse IP ou d'un mauvais masque.
 
----
-
-# 🛠️ 10. Première erreur : une adresse IP appartenant à un autre réseau
+## 8️⃣ Première erreur : une adresse IP appartenant à un autre réseau
 
 PC1 possède :
 
@@ -664,9 +708,9 @@ PC2 possède maintenant :
 
 `192.168.20.20/24`
 
-## 🧪 Tester la communication
+### Tester la communication
 
-**À exécuter depuis PC1 :**
+🧪 **À exécuter depuis PC1 :**
 
 ```bash
 sudo ip netns exec pc1 ping -c 4 192.168.20.20
@@ -680,7 +724,7 @@ La communication doit échouer.
 ping: connect: Le réseau n'est pas accessible
 ```
 
-### 🧠 Pourquoi ?
+### Pourquoi ?
 
 PC1 appartient à `192.168.10.0/24`.
 
@@ -690,7 +734,7 @@ PC1 considère donc que PC2 appartient à un autre réseau.
 
 Comme aucune route vers ce réseau n'existe, il ne peut pas le joindre.
 
-## 🔧 Corriger l'erreur
+### Corriger l'erreur
 
 🧪 **À exécuter :**
 
@@ -711,7 +755,7 @@ La communication doit fonctionner.
 
 ---
 
-# 🛠️ 11. Deuxième erreur : des masques différents
+## 9️⃣ Deuxième erreur : des masques différents
 
 Cette fois, nous allons conserver des adresses appartenant à la même plage, mais modifier le masque de PC2.
 
@@ -725,7 +769,7 @@ Nous allons attribuer à PC2 :
 
 Avant de tester, comprenons ce que cela change.
 
-## 🧠 Comprendre le masque /25
+### Comprendre le masque /25
 
 Le masque `/25` correspond à :
 
@@ -743,7 +787,7 @@ Les adresses utilisables sont :
 - Premier sous-réseau : `.1` à `.126`.
 - Deuxième sous-réseau : `.129` à `.254`.
 
-## 1️⃣ Ce que pense PC1
+### Ce que pense PC1
 
 PC1 utilise `/24`.
 
@@ -757,7 +801,7 @@ Lorsqu'il veut joindre `192.168.10.200`, il considère donc que PC2 se trouve da
 
 Il va chercher directement l'adresse MAC de PC2 avec ARP.
 
-## 2️⃣ Ce que pense PC2
+### Ce que pense PC2
 
 PC2 utilise `/25`.
 
@@ -777,10 +821,10 @@ PC2 considère donc que PC1 appartient à un autre réseau.
 
 Comme aucune route vers ce réseau n'existe, PC2 ne peut pas lui répondre correctement.
 
-> [!WARNING]
+> [!IMPORTANT]
 > **Nous avons donc deux machines qui ne sont pas d'accord sur leur réseau local.**
 
-## 3️⃣ Modifier le masque de PC2
+### Modifier le masque de PC2
 
 🧪 **À exécuter :**
 
@@ -789,7 +833,7 @@ sudo ip -n pc2 addr flush dev eth0
 sudo ip -n pc2 addr add 192.168.10.200/25 dev eth0
 ```
 
-## 4️⃣ Tester PC1 vers PC2
+### Tester PC1 vers PC2
 
 🧪 **À exécuter :**
 
@@ -811,7 +855,7 @@ From 192.168.10.10 icmp_seq=1 Destination Host Unreachable
 
 Le résultat exact peut varier selon le comportement du système.
 
-## 5️⃣ Tester PC2 vers PC1
+### Tester PC2 vers PC1
 
 🧪 **À exécuter :**
 
@@ -819,7 +863,7 @@ Le résultat exact peut varier selon le comportement du système.
 sudo ip netns exec pc2 ping -c 4 192.168.10.10
 ```
 
-👀 **Résultat possible :**
+Cette fois, tu peux obtenir :
 
 ```text
 ping: connect: Le réseau n'est pas accessible
@@ -835,7 +879,7 @@ L'adresse de PC1 est `192.168.10.10`, donc elle se trouve en dehors de ce résea
 
 PC2 ne possède aucune route lui permettant de joindre PC1.
 
-## 6️⃣ Corriger le masque
+### Corriger le masque
 
 Nous allons remettre PC2 dans le même sous-réseau que PC1.
 
@@ -854,7 +898,7 @@ sudo ip netns exec pc1 ping -c 4 192.168.10.20
 
 La communication doit fonctionner.
 
-### ✅ Ce qu'il faut retenir
+### Ce qu'il faut retenir
 
 Deux machines peuvent avoir des adresses IP qui se ressemblent, mais appartenir à des sous-réseaux différents à cause de leurs masques.
 
@@ -866,7 +910,7 @@ Il est donc important que les configurations IP soient cohérentes pour permettr
 
 # 🔎 TROUBLESHOOT — Calculer sa propre configuration réseau
 
-# 🧮 12. Calculer l'adresse réseau de ton ordinateur
+## 🔟 Calculer l'adresse réseau de ton ordinateur
 
 Jusqu'à présent, nous avons utilisé des adresses IP choisies pour notre laboratoire.
 
@@ -880,7 +924,7 @@ ip a
 
 Repère ton interface réseau principale, par exemple `wlp2s0` pour le Wi-Fi ou `enp0s31f6` pour Ethernet.
 
-👀 **Résultat possible :**
+Tu devrais retrouver une ligne similaire à :
 
 ```text
 inet 192.168.1.20/24 brd 192.168.1.255 scope global wlp2s0
@@ -888,7 +932,7 @@ inet 192.168.1.20/24 brd 192.168.1.255 scope global wlp2s0
 
 Les valeurs seront différentes selon ta configuration.
 
-## 🧠 Exercice : calcule avant de vérifier
+### Exercice : calcule avant de vérifier
 
 Ne regarde pas immédiatement les autres informations affichées par Linux.
 
@@ -910,7 +954,7 @@ Tu dois trouver :
 
 Prends le temps de faire les calculs toi-même.
 
-## 🔍 Vérifier tes résultats
+### Vérifier tes résultats
 
 Après avoir terminé tes calculs, retourne dans les informations affichées par :
 
@@ -930,7 +974,7 @@ Pour vérifier ton adresse réseau, exécute :
 ip route
 ```
 
-👀 **Résultat possible :**
+Tu devrais retrouver une ligne similaire à :
 
 ```text
 192.168.1.0/24 dev wlp2s0 proto kernel scope link src 192.168.1.20
@@ -945,7 +989,7 @@ Les valeurs et le nom de l'interface peuvent varier.
 
 ---
 
-# 🧹 13. Nettoyer le laboratoire
+## 🧹 11. Nettoyer le laboratoire
 
 Lorsque tu as terminé, tu peux simplement redémarrer ton ordinateur Linux.
 
@@ -953,7 +997,7 @@ Les namespaces, bridges et interfaces veth créés pendant ce laboratoire sont t
 
 ---
 
-# 🏁 Conclusion
+# 🏁 Conclusion du laboratoire
 
 Dans ce laboratoire, tu as construit trois réseaux IPv4 indépendants contenant neuf machines.
 
