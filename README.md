@@ -31,6 +31,7 @@ Language links are provided directly inside each laboratory README, allowing you
 | Article | Topic | Lab |
 |---|---|---|
 | [Understanding the TCP/IP Model](https://dev.to/heavy-lock/understanding-the-tcpip-model-how-do-machines-communicate-over-a-network-43d) | TCP/IP model, encapsulation, IP addresses, ports, TCP and UDP | [TCP/IP Lab](tcpip/README.md) |
+| [Understanding IPv4 addressing](https://dev.to/heavy-lock/understanding-ipv4-addressing-binary-subnet-masks-and-subnetting-5bi9) | IPv4 addresses, binary conversion, subnet masks, network and broadcast addresses, subnetting | [IPv4 addressing](ipv4-addressing/README.md) |
 
 **How to read this table:**
 
