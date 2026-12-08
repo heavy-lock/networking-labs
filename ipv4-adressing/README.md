@@ -1,159 +1,272 @@
 # HEAVYLOCK — Networking Lab 02: IPv4 Addressing and Subnetting
 
+🇫🇷 [Lire la version française](README.fr.md)
+
 > [!NOTE]
-> **Goal:** Understand IPv4 addressing and subnetting by building three independent networks on a Linux machine.
->
-> **Environment:** Linux — Debian / Ubuntu
+> **Level:** Beginner · **Estimated time:** 1.5 to 2 hours · **Environment:** Linux (Ubuntu 22.04 / 24.04, Debian 12 / 13)
 
 ---
 
-## 🎯 Lab Objectives
+## 🎯 Lab objective
 
-In this lab, you will build three independent IPv4 networks. Each network will contain three machines.
+In this lab, you will build three independent IPv4 networks, each containing three machines.
 
-You will learn how to:
+You will put into practice the concepts covered in the article:
 
-- Understand IPv4 addresses and subnet masks.
-- Identify network addresses and broadcast addresses.
-- Understand the role of MAC addresses.
-- Test communication between machines on the same network.
-- Identify why communication fails when IP addresses or subnet masks are incorrectly configured.
+- IPv4 addresses.
+- Subnet masks.
+- Network and broadcast addresses.
+- MAC addresses.
+- Communication between machines on the same network.
+- Problems caused by incorrect IP addressing or subnet masks.
+
+You will also deliberately introduce errors to understand why some communications work while others fail.
 
 > [!IMPORTANT]
-> **Do not let the number of commands intimidate you.**
+> **Don't let the number of commands intimidate you!**
 >
-> You only need to understand the configuration of one machine, PC1, to understand how to configure the others. The procedure is the same for every machine. You can also refer to the network diagram whenever you need to check how the machines are connected.
+> We are going to create nine machines, but you do not need to learn nine different procedures.
+>
+> **You only need to understand how to configure PC1.**
+>
+> The configuration of PC2, PC3, and the other machines follows exactly the same principle. Only the machine names, interfaces, bridges, and IP addresses change.
+>
+> You can always refer to the diagram to identify which network each machine belongs to and which address it should use.
+>
+> The goal is not to memorize every command, but to understand what each command does.
 
-### Prerequisites
+---
 
-- Ubuntu 22.04 / 24.04 or Debian 12 / 13.
-- A working terminal.
-- `iproute2` and `iputils-ping` installed.
+## ⭐ The essentials of this lab
 
-🧪 Install the required packages if necessary:
+If you only remember a few things, remember these:
+
+1. An IPv4 address identifies a machine at the IP layer.
+2. The subnet mask determines which network an address belongs to.
+3. The network address identifies a subnet.
+4. MAC addresses are necessary for Ethernet communication.
+5. Incorrect IP addressing or subnet masks can prevent communication.
+
+---
+
+## 🧭 Lab overview
+
+| Part | Topic | What you do |
+|---|---|---|
+| **Level 1** | Building the network | Create three bridges and nine network namespaces. |
+| **Level 2** | IPv4 configuration | Assign MAC and IPv4 addresses to the machines. |
+| **Level 3** | Testing communication | Test communication between machines on the same and different networks. |
+| **BREAK** | Network failures | Deliberately introduce IP addressing and subnet mask errors. |
+| **TROUBLESHOOT** | Your own network | Calculate your computer's network configuration. |
+
+---
+
+## 🧰 Before you start
+
+**What you need:**
+
+- Ubuntu 22.04 / 24.04
+- Debian 12 / 13
+- A terminal with `sudo` access.
+
+**Required tools:**
+
+- `iproute2`: manages network interfaces, bridges, and namespaces.
+- `iputils-ping`: tests network connectivity.
+
+**Installation if a tool is missing:**
 
 ```bash
 sudo apt update
 sudo apt install iproute2 iputils-ping
 ```
 
----
-
-## 🗺️ 1. Understanding the Network Topology
-
-We will create three separate networks.
-
-Each network will contain three machines using a `/24` subnet mask.
-
-### Network 1
-
-| Machine | IPv4 address | Network |
-|---|---|---|
-| PC1 | `192.168.10.10/24` | `192.168.10.0/24` |
-| PC2 | `192.168.10.20/24` | `192.168.10.0/24` |
-| PC3 | `192.168.10.30/24` | `192.168.10.0/24` |
-
-All three machines will be connected to the bridge `br1`.
-
-### Network 2
-
-| Machine | IPv4 address | Network |
-|---|---|---|
-| PC4 | `192.168.20.10/24` | `192.168.20.0/24` |
-| PC5 | `192.168.20.20/24` | `192.168.20.0/24` |
-| PC6 | `192.168.20.30/24` | `192.168.20.0/24` |
-
-All three machines will be connected to the bridge `br2`.
-
-### Network 3
-
-| Machine | IPv4 address | Network |
-|---|---|---|
-| PC7 | `192.168.30.10/24` | `192.168.30.0/24` |
-| PC8 | `192.168.30.20/24` | `192.168.30.0/24` |
-| PC9 | `192.168.30.30/24` | `192.168.30.0/24` |
-
-All three machines will be connected to the bridge `br3`.
-
-### Understanding the Linux components
-
-- **Linux host:** Your physical Linux machine.
-- **Network namespaces:** They allow us to create isolated network environments. Each namespace will represent one machine.
-- **Virtual Ethernet (veth):** A pair of virtual interfaces that allows two network environments to communicate.
-- **Linux bridge:** It connects several network interfaces at Layer 2, like a network switch.
-
-> [!IMPORTANT]
-> A bridge is not a router. It connects machines at Layer 2, but it does not automatically route traffic between different IP networks.
+A full virtual machine is not required. We will use Linux *network namespaces* to simulate our nine machines.
 
 ---
 
-## 🧪 2. Creating the Bridges
+## 📖 Legend
 
-First, create the three bridges.
+| Symbol | Meaning |
+|---|---|
+| 🎯 | Lab objective |
+| 🧪 | Command to run |
+| 👀 | Expected or possible result |
+| 👁️ | What to look at |
+| 🧠 | How to understand the result |
+| ✅ | Key idea to remember |
+| 🔎 | Going further |
 
-🧪 Create them:
+---
+
+# 🧱 Level 1 — Building the network
+
+## 1️⃣ Understanding the network diagram
+
+Before running any commands, take a moment to look at the diagram of our lab.
+
+We are going to create three independent networks.
+
+### Network 1 — 192.168.10.0/24
+
+| Machine | IPv4 address |
+|---|---|
+| PC1 | 192.168.10.10/24 |
+| PC2 | 192.168.10.20/24 |
+| PC3 | 192.168.10.30/24 |
+
+**Bridge:** `br1`
+
+### Network 2 — 192.168.20.0/24
+
+| Machine | IPv4 address |
+|---|---|
+| PC4 | 192.168.20.10/24 |
+| PC5 | 192.168.20.20/24 |
+| PC6 | 192.168.20.30/24 |
+
+**Bridge:** `br2`
+
+### Network 3 — 192.168.30.0/24
+
+| Machine | IPv4 address |
+|---|---|
+| PC7 | 192.168.30.10/24 |
+| PC8 | 192.168.30.20/24 |
+| PC9 | 192.168.30.30/24 |
+
+**Bridge:** `br3`
+
+### Understanding the diagram elements
+
+**Linux Host**
+
+This is your actual Linux computer. It hosts the nine machines and the three bridges.
+
+**Network namespaces**
+
+A namespace is an isolated network environment. It has its own interfaces, IP addresses, and routing tables.
+
+In our lab, each namespace represents a machine.
+
+**Bridges**
+
+A Linux bridge works like a virtual Ethernet switch.
+
+It connects multiple interfaces within the same Ethernet segment.
+
+- `br1` connects PC1, PC2, and PC3.
+- `br2` connects PC4, PC5, and PC6.
+- `br3` connects PC7, PC8, and PC9.
+
+**veth interfaces**
+
+A veth pair represents a virtual Ethernet cable with two endpoints.
+
+For example, for PC1:
+
+- `p1` stays on the Linux Host.
+- `eth0` is moved into PC1.
+- `p1` is connected to bridge `br1`.
+
+The two interfaces are connected to each other like the two ends of a cable.
+
+### Bridge and router: two different roles
+
+A bridge connects machines within the same Ethernet segment.
+
+A router allows different IP networks to communicate with each other.
+
+In this lab, we will create three independent bridges, but no router.
+
+This is intentional: we first want to understand how machines belonging to the same network communicate.
+
+---
+
+## 2️⃣ Create the bridges
+
+We will create three bridges: `br1`, `br2`, and `br3`.
+
+🧪 **Run:**
 
 ```bash
 sudo ip link add br1 type bridge
 sudo ip link add br2 type bridge
 sudo ip link add br3 type bridge
-```
 
-🧪 Bring the bridges up:
-
-```bash
 sudo ip link set br1 up
 sudo ip link set br2 up
 sudo ip link set br3 up
 ```
 
-👀 Verify that the bridges have been created:
+### Understanding the commands
+
+- `ip link add` creates a network interface.
+- `type bridge` specifies that the new interface is a bridge.
+- `ip link set` allows you to change an interface's state.
+- `up` enables the interface.
+
+We have now created three virtual Ethernet switches and enabled them.
+
+🔎 **Verification:**
 
 ```bash
 ip -br link show type bridge
 ```
 
-You should see `br1`, `br2`, and `br3` in the output.
+👀 **Expected result:**
+
+You should see the three bridges with the state `UP`.
 
 ---
 
-## 🧪 3. Creating the Network Namespaces
+## 3️⃣ Create the nine machines
 
-Now create nine network namespaces, one for each machine.
+Each machine will be represented by a namespace.
 
-🧪 Run:
+🧪 **Run:**
 
 ```bash
 sudo ip netns add pc1
 sudo ip netns add pc2
 sudo ip netns add pc3
+
 sudo ip netns add pc4
 sudo ip netns add pc5
 sudo ip netns add pc6
+
 sudo ip netns add pc7
 sudo ip netns add pc8
 sudo ip netns add pc9
 ```
 
-👀 Verify:
+The `ip netns add` command creates a namespace.
+
+We now have nine isolated network environments.
+
+🔎 **Verification:**
 
 ```bash
 ip netns list
 ```
 
-You should see all nine namespaces.
+👀 **Expected result:**
+
+You should see all nine machines.
 
 ---
 
-## 🧪 4. Connecting the Machines to the Bridges
+## 4️⃣ Connect the machines to the bridges
 
-Each machine needs a virtual network interface connected to its network's bridge.
+We will now connect each machine to its bridge.
 
-We will start with PC1.
+### Understanding the PC1 configuration
 
-### Understanding the configuration of PC1
+Look at the diagram: PC1 belongs to Network 1 and must be connected to bridge `br1`.
 
-🧪 Run these commands one by one:
+We will create a veth pair, move one endpoint into PC1, and connect the other endpoint to the bridge.
+
+🧪 **Run for PC1:**
 
 ```bash
 sudo ip link add p1 type veth peer name eth0
@@ -164,32 +277,58 @@ sudo ip netns exec pc1 ip link set lo up
 sudo ip netns exec pc1 ip link set eth0 up
 ```
 
-### What do these commands do?
+### Understanding each command
 
-| Command | Purpose |
-|---|---|
-| `ip link add p1 type veth peer name eth0` | Creates a pair of connected virtual Ethernet interfaces. |
-| `ip link set eth0 netns pc1` | Moves `eth0` into the `pc1` namespace. |
-| `ip link set p1 master br1` | Connects `p1` to bridge `br1`. |
-| `ip link set p1 up` | Activates the host-side interface. |
-| `ip netns exec pc1 ip link set lo up` | Activates the loopback interface inside PC1. |
-| `ip netns exec pc1 ip link set eth0 up` | Activates PC1's network interface. |
-
-🧠 **Understanding the connection:**
-
-- `eth0` belongs to PC1.
-- `p1` remains on the Linux host.
-- `p1` is connected to bridge `br1`.
-- The veth pair connects PC1 to the bridge.
-
-The same procedure applies to all the other machines. Only the interface names, namespace names, and bridges change.
-
-### Connecting the other machines
-
-🧪 Run:
+**1. Create the virtual cable**
 
 ```bash
-# PC2
+sudo ip link add p1 type veth peer name eth0
+```
+
+This command creates two interfaces connected to each other: `p1` and `eth0`.
+
+**2. Move eth0 into PC1**
+
+```bash
+sudo ip link set eth0 netns pc1
+```
+
+The `eth0` interface now belongs to the PC1 namespace.
+
+**3. Connect p1 to bridge br1**
+
+```bash
+sudo ip link set p1 master br1
+```
+
+We connect the other end of the cable to the Network 1 bridge.
+
+**4. Enable the interfaces**
+
+```bash
+sudo ip link set p1 up
+sudo ip netns exec pc1 ip link set lo up
+sudo ip netns exec pc1 ip link set eth0 up
+```
+
+These commands enable the interface on the Host side, PC1's loopback interface, and its `eth0` network interface.
+
+PC1 is now connected to bridge `br1`.
+
+### Apply the same procedure to the other machines
+
+You have just understood how to configure PC1.
+
+For the other eight machines, simply repeat exactly the same principle by following the diagram:
+
+- PC2 and PC3 connect to `br1`.
+- PC4, PC5, and PC6 connect to `br2`.
+- PC7, PC8, and PC9 connect to `br3`.
+
+🧪 **Run for the other eight machines:**
+
+```bash
+# PC2 -> br1
 sudo ip link add p2 type veth peer name eth0
 sudo ip link set eth0 netns pc2
 sudo ip link set p2 master br1
@@ -197,7 +336,7 @@ sudo ip link set p2 up
 sudo ip netns exec pc2 ip link set lo up
 sudo ip netns exec pc2 ip link set eth0 up
 
-# PC3
+# PC3 -> br1
 sudo ip link add p3 type veth peer name eth0
 sudo ip link set eth0 netns pc3
 sudo ip link set p3 master br1
@@ -205,7 +344,7 @@ sudo ip link set p3 up
 sudo ip netns exec pc3 ip link set lo up
 sudo ip netns exec pc3 ip link set eth0 up
 
-# PC4
+# PC4 -> br2
 sudo ip link add p4 type veth peer name eth0
 sudo ip link set eth0 netns pc4
 sudo ip link set p4 master br2
@@ -213,7 +352,7 @@ sudo ip link set p4 up
 sudo ip netns exec pc4 ip link set lo up
 sudo ip netns exec pc4 ip link set eth0 up
 
-# PC5
+# PC5 -> br2
 sudo ip link add p5 type veth peer name eth0
 sudo ip link set eth0 netns pc5
 sudo ip link set p5 master br2
@@ -221,7 +360,7 @@ sudo ip link set p5 up
 sudo ip netns exec pc5 ip link set lo up
 sudo ip netns exec pc5 ip link set eth0 up
 
-# PC6
+# PC6 -> br2
 sudo ip link add p6 type veth peer name eth0
 sudo ip link set eth0 netns pc6
 sudo ip link set p6 master br2
@@ -229,7 +368,7 @@ sudo ip link set p6 up
 sudo ip netns exec pc6 ip link set lo up
 sudo ip netns exec pc6 ip link set eth0 up
 
-# PC7
+# PC7 -> br3
 sudo ip link add p7 type veth peer name eth0
 sudo ip link set eth0 netns pc7
 sudo ip link set p7 master br3
@@ -237,7 +376,7 @@ sudo ip link set p7 up
 sudo ip netns exec pc7 ip link set lo up
 sudo ip netns exec pc7 ip link set eth0 up
 
-# PC8
+# PC8 -> br3
 sudo ip link add p8 type veth peer name eth0
 sudo ip link set eth0 netns pc8
 sudo ip link set p8 master br3
@@ -245,7 +384,7 @@ sudo ip link set p8 up
 sudo ip netns exec pc8 ip link set lo up
 sudo ip netns exec pc8 ip link set eth0 up
 
-# PC9
+# PC9 -> br3
 sudo ip link add p9 type veth peer name eth0
 sudo ip link set eth0 netns pc9
 sudo ip link set p9 master br3
@@ -254,35 +393,53 @@ sudo ip netns exec pc9 ip link set lo up
 sudo ip netns exec pc9 ip link set eth0 up
 ```
 
+> [!IMPORTANT]
+> **Do not try to memorize every line.** You can refer back to the PC1 configuration to understand the others. The diagram helps you identify which machines connect to which bridges.
+
 ---
 
-## 🧪 5. Assigning MAC Addresses
+# 🧱 Level 2 — Configuring MAC and IPv4 addresses
 
-A network interface needs a MAC address to communicate at Layer 2.
+## 5️⃣ Assign MAC addresses
 
-Linux normally assigns MAC addresses automatically. In this lab, we will assign them explicitly to make sure that each machine has a unique address.
+Before configuring IPv4 addresses, we will take care of the MAC addresses.
 
-We will start with PC1.
+A MAC address identifies a network interface at the Ethernet layer.
 
-🧪 Assign its MAC address:
+When a machine wants to communicate with another machine on its local network, it needs to know that machine's MAC address. IPv4 uses ARP to discover this information.
+
+In our lab, we explicitly assign a unique MAC address to each machine.
+
+**Why?**
+
+Because each interface needs a distinct MAC identity on its Ethernet network. Duplicate addresses can cause conflicts and prevent communication.
+
+### Understanding PC1
+
+For PC1, we will use:
+
+`02:00:00:00:10:01`
+
+The following command assigns this MAC address to its `eth0` interface.
+
+🧪 **Run:**
 
 ```bash
 sudo ip -n pc1 link set eth0 address 02:00:00:00:10:01
 ```
 
-### Understanding the command
+Explanation:
 
-| Element | Meaning |
-|---|---|
-| `ip` | Network configuration tool. |
-| `-n pc1` | Executes the operation inside namespace `pc1`. |
-| `link set` | Modifies a network interface. |
-| `eth0` | The interface being configured. |
-| `address` | Specifies the MAC address. |
+- `-n pc1` tells Linux that we are working inside the PC1 namespace.
+- `link set` modifies the interface properties.
+- `eth0` identifies the interface concerned.
+- `address` allows us to define its MAC address.
 
-### Assigning MAC addresses to all machines
+### Apply the same logic to the other machines
 
-🧪 Run:
+Following the diagram, each machine receives a unique MAC address.
+
+🧪 **Run:**
 
 ```bash
 # Network 1
@@ -301,7 +458,7 @@ sudo ip -n pc8 link set eth0 address 02:00:00:00:30:02
 sudo ip -n pc9 link set eth0 address 02:00:00:00:30:03
 ```
 
-👀 Verify the MAC addresses of the first three machines:
+🔎 **Verification:**
 
 ```bash
 sudo ip -n pc1 -br link
@@ -309,43 +466,45 @@ sudo ip -n pc2 -br link
 sudo ip -n pc3 -br link
 ```
 
-Look for the `eth0` interface and its MAC address.
+👁️ **Look at the MAC addresses:** they should all be different.
+
+> [!NOTE]
+> **Remember:** Linux normally assigns MAC addresses automatically. Here, we define them explicitly to ensure that each machine has a distinct address in our lab.
 
 ---
 
-## 🧪 6. Assigning IPv4 Addresses
+## 6️⃣ Assign IPv4 addresses
 
-Now we will assign an IPv4 address to each machine.
+We now move on to IPv4 configuration.
 
-We will start with PC1.
+### Understanding the PC1 configuration
 
-🧪 Run:
+According to the diagram, PC1 must use:
+
+`192.168.10.10/24`
+
+🧪 **Run:**
 
 ```bash
 sudo ip -n pc1 addr add 192.168.10.10/24 dev eth0
 ```
 
-### Understanding the command
+Let's understand this command:
 
-| Element | Meaning |
-|---|---|
-| `ip` | Network configuration tool. |
-| `-n pc1` | Executes the operation inside namespace `pc1`. |
-| `addr add` | Adds an IP address. |
-| `192.168.10.10/24` | The IPv4 address and its prefix length. |
-| `dev eth0` | Specifies the interface receiving the address. |
+- `-n pc1`: the operation concerns PC1.
+- `addr add`: adds an IP address.
+- `192.168.10.10/24`: IPv4 address with its prefix.
+- `dev eth0`: identifies the network interface concerned.
 
-The `/24` prefix corresponds to the subnet mask:
+The `/24` prefix means that the first 24 bits represent the network portion.
 
-```text
-255.255.255.0
-```
+It corresponds to the subnet mask:
 
-### Understanding the network
+`255.255.255.0`
 
-For the address `192.168.10.10/24`:
+For PC1, this gives us:
 
-| Element | Value |
+| Information | Value |
 |---|---|
 | IP address | `192.168.10.10` |
 | Subnet mask | `255.255.255.0` |
@@ -355,9 +514,15 @@ For the address `192.168.10.10/24`:
 | Last usable address | `192.168.10.254` |
 | Broadcast address | `192.168.10.255` |
 
-### Assigning addresses to all machines
+You now understand how to configure a machine's IPv4 address.
 
-🧪 Run:
+### Configure the other eight machines
+
+The procedure is exactly the same.
+
+You simply need to use the addresses shown in the diagram.
+
+🧪 **Run:**
 
 ```bash
 # Network 1
@@ -376,364 +541,481 @@ sudo ip -n pc8 addr add 192.168.30.20/24 dev eth0
 sudo ip -n pc9 addr add 192.168.30.30/24 dev eth0
 ```
 
-👀 Verify PC1's IPv4 configuration:
+### Verify PC1's configuration
+
+🧪 **Run:**
 
 ```bash
 sudo ip -n pc1 -4 addr show
 ```
 
-You should find an output similar to:
+👀 **Expected result:**
+
+You should see a line similar to:
 
 ```text
 inet 192.168.10.10/24 scope global eth0
 ```
 
-> [!NOTE]
-> Running `ip a` directly on your Linux host displays the host's network interfaces, not the interfaces inside your namespaces.
+You can replace `pc1` with another machine's name to check its configuration.
+
+> [!WARNING]
+> **Be careful:** if you simply run `ip a`, you will display the interfaces of your actual Linux computer, not those inside the namespaces.
 >
-> To inspect a namespace, use `sudo ip -n <namespace> -4 addr show`.
+> To display PC1's configuration, you must use `sudo ip -n pc1 -4 addr show`.
 
 ---
 
-## 🧪 7. Testing Communication Between Machines
+# 🔬 Level 3 — Testing network communication
 
-Now that the machines have their MAC and IPv4 addresses, we can test communication.
+## 7️⃣ Test communication between machines
 
-### PC1 → PC2
+All machines now have a unique MAC address and an IPv4 address.
 
-PC1 and PC2 belong to the same network:
+We will check whether they can communicate.
 
-- PC1: `192.168.10.10/24`
-- PC2: `192.168.10.20/24`
-- Network: `192.168.10.0/24`
+### PC1 communicates with PC2
 
-🧪 From PC1, ping PC2:
+🧪 **Run:**
 
 ```bash
 sudo ip netns exec pc1 ping -c 4 192.168.10.20
 ```
 
-👀 Expected result:
+Explanation:
 
-You should receive four replies, with `0% packet loss`.
+- `ip netns exec pc1` runs a command inside PC1.
+- `ping` tests connectivity using ICMP.
+- `-c 4` requests four packets.
+- `192.168.10.20` is PC2's IP address.
 
-🧠 **What happens?**
+👀 **Expected result:**
 
-Both machines belong to the same IP network and are connected to the same bridge.
+You should receive responses similar to:
 
-Before sending the Ethernet frame, PC1 needs to discover PC2's MAC address. It uses ARP to resolve the IPv4 address into a MAC address.
+```text
+64 bytes from 192.168.10.20: icmp_seq=1 ttl=64 time=...
+64 bytes from 192.168.10.20: icmp_seq=2 ttl=64 time=...
+64 bytes from 192.168.10.20: icmp_seq=3 ttl=64 time=...
+64 bytes from 192.168.10.20: icmp_seq=4 ttl=64 time=...
 
-### PC1 → PC3
+4 packets transmitted, 4 received, 0% packet loss
+```
 
-PC3 also belongs to the same network.
+The displayed times may vary.
 
-🧪 Run:
+### Why does it work?
+
+PC1 has `192.168.10.10/24`.
+
+PC2 has `192.168.10.20/24`.
+
+Both machines belong to the `192.168.10.0/24` network.
+
+They are also connected to the same bridge, `br1`.
+
+PC1 can therefore use ARP to discover PC2's MAC address and then send its packets to it.
+
+PC2 can receive the packets and reply.
+
+> [!IMPORTANT]
+> **Communication works because both machines belong to the same IP network and are connected to the same Ethernet segment.**
+
+### PC1 communicates with PC3
+
+🧪 **Run:**
 
 ```bash
 sudo ip netns exec pc1 ping -c 4 192.168.10.30
 ```
 
-👀 The communication should work.
+Communication should also work for the same reasons.
 
-### PC1 → PC4
+### PC1 tries to reach PC4
 
-Now try to communicate with PC4:
-
-- PC1: `192.168.10.10/24`
-- PC4: `192.168.20.10/24`
-
-🧪 Run:
+🧪 **Run:**
 
 ```bash
 sudo ip netns exec pc1 ping -c 4 192.168.20.10
 ```
 
-👀 The communication should fail. You may see an error similar to:
+This time, communication should fail.
+
+👀 **Possible result:**
 
 ```text
 ping: connect: Network is unreachable
 ```
 
-🧠 **Why does it fail?**
+### Why doesn't it work?
 
-PC1 and PC4 belong to different IP networks.
+PC1 belongs to the network:
 
-They are also connected to different bridges. There is no router between these networks, so PC1 has no route to reach PC4.
+`192.168.10.0/24`
+
+PC4 belongs to the network:
+
+`192.168.20.0/24`
+
+They belong to two different IP networks.
+
+In addition, they are connected to two independent bridges:
+
+- PC1 is connected to `br1`.
+- PC4 is connected to `br2`.
+
+No router has been configured between these networks.
 
 > [!IMPORTANT]
-> A bridge connects machines at Layer 2. To communicate between different IP networks, you need a router or another valid routing configuration.
+> **Conclusion: in our architecture, only machines on the same network can communicate.**
+
+To allow PC1 to communicate with PC4, we would need to configure routing.
+
+We will study this feature in our next article about IP routing and gateways.
 
 ---
 
-## 💥 8. BREAK — Incorrect IP Address Configuration
+# 💥 BREAK — Deliberately introducing errors
 
-Now we will intentionally introduce a configuration error.
+Now that communication works, we will deliberately modify some configurations.
 
-The goal is to understand why two machines may fail to communicate even when they are physically connected to the same bridge.
+The goal is to understand the consequences of an incorrect IP address or subnet mask.
 
-### Scenario 1: PC2 has an IP address from another network
+## 8️⃣ First error: an IP address belonging to another network
 
-Initially:
+PC1 has:
 
-- PC1: `192.168.10.10/24`
-- PC2: `192.168.10.20/24`
+`192.168.10.10/24`
 
-Both machines belong to `192.168.10.0/24`.
+PC2 normally has:
 
-We will change PC2's address to `192.168.20.20/24`.
+`192.168.10.20/24`
 
-🧪 First, remove its current IPv4 address:
+We will assign PC2 an address from Network 2.
+
+🧪 **Run:**
 
 ```bash
 sudo ip -n pc2 addr flush dev eth0
-```
-
-🧪 Assign the incorrect address:
-
-```bash
 sudo ip -n pc2 addr add 192.168.20.20/24 dev eth0
 ```
 
-Now PC2 belongs to `192.168.20.0/24`, while PC1 still belongs to `192.168.10.0/24`.
+The first command removes the IP addresses from PC2's `eth0` interface.
 
-🧪 From PC1, try to ping PC2:
+The second command assigns it a new address.
+
+PC2 now has:
+
+`192.168.20.20/24`
+
+### Test communication
+
+🧪 **Run from PC1:**
 
 ```bash
 sudo ip netns exec pc1 ping -c 4 192.168.20.20
 ```
 
-👀 The communication should fail.
+Communication should fail.
 
-🧠 **Why?**
-
-PC1 considers `192.168.20.20` to be outside its local network. It needs a route to reach that destination, but no router is available.
-
-### Restoring the correct configuration
-
-🧪 Remove the incorrect address:
-
-```bash
-sudo ip -n pc2 addr flush dev eth0
-```
-
-🧪 Restore PC2's original address:
-
-```bash
-sudo ip -n pc2 addr add 192.168.10.20/24 dev eth0
-```
-
-🧪 Test communication again:
-
-```bash
-sudo ip netns exec pc1 ping -c 4 192.168.10.20
-```
-
-👀 Communication should work again.
-
----
-
-## 💥 9. BREAK — Incorrect Subnet Mask Configuration
-
-Now we will introduce a different type of error.
-
-This time, PC1 and PC2 will have addresses that appear to belong to the same network, but their subnet masks will be different.
-
-Initially:
-
-- PC1: `192.168.10.10/24`
-- PC2: `192.168.10.20/24`
-
-We will change PC2's configuration to:
-
-```text
-192.168.10.200/25
-```
-
-### Understanding the problem
-
-A `/25` prefix corresponds to this subnet mask:
-
-```text
-255.255.255.128
-```
-
-A `/25` divides a `/24` network into two smaller networks:
-
-| Network | Address range | Broadcast |
-|---|---|---|
-| `192.168.10.0/25` | `192.168.10.0` – `192.168.10.127` | `192.168.10.127` |
-| `192.168.10.128/25` | `192.168.10.128` – `192.168.10.255` | `192.168.10.255` |
-
-The usable host ranges are:
-
-- `192.168.10.1` – `192.168.10.126`
-- `192.168.10.129` – `192.168.10.254`
-
-PC1 uses `/24`, while PC2 will use `/25`.
-
-This creates an inconsistency in how the two machines determine whether the other machine is on their local network.
-
-### Changing PC2's subnet mask
-
-🧪 Remove PC2's current address:
-
-```bash
-sudo ip -n pc2 addr flush dev eth0
-```
-
-🧪 Assign the new address and prefix:
-
-```bash
-sudo ip -n pc2 addr add 192.168.10.200/25 dev eth0
-```
-
-### Testing from PC1
-
-🧪 Run:
-
-```bash
-sudo ip netns exec pc1 ping -c 4 192.168.10.200
-```
-
-👀 The communication should fail. You may see an output similar to:
-
-```text
-From 192.168.10.10 icmp_seq=1 Destination Host Unreachable
-```
-
-🧠 **Why does it fail?**
-
-PC1 uses `/24`. It considers PC2's address to be on its local network and tries to reach it directly using ARP.
-
-However, PC2 uses `/25`. It considers PC1's address to be outside its own network.
-
-The two machines therefore do not agree on how to reach each other.
-
-### Testing from PC2
-
-🧪 Now try the opposite direction:
-
-```bash
-sudo ip netns exec pc2 ping -c 4 192.168.10.10
-```
-
-👀 You may see an error similar to:
+👀 **Possible result:**
 
 ```text
 ping: connect: Network is unreachable
 ```
 
-### Restoring the correct configuration
+### Why?
 
-🧪 Remove PC2's incorrect address:
+PC1 belongs to `192.168.10.0/24`.
+
+PC2 now has an address belonging to `192.168.20.0/24`.
+
+PC1 therefore considers PC2 to be on another network.
+
+Since no route to that network exists, it cannot reach it.
+
+### Fix the error
+
+🧪 **Run:**
 
 ```bash
 sudo ip -n pc2 addr flush dev eth0
-```
-
-🧪 Restore its original configuration:
-
-```bash
 sudo ip -n pc2 addr add 192.168.10.20/24 dev eth0
 ```
 
-🧪 Test again from PC1:
+PC2 now has its original address again.
+
+Test once more:
 
 ```bash
 sudo ip netns exec pc1 ping -c 4 192.168.10.20
 ```
 
-👀 Communication should work again.
+Communication should work.
 
 ---
 
-## 🔎 10. TROUBLESHOOT — Understanding Your Own IPv4 Configuration
+## 9️⃣ Second error: different subnet masks
 
-Now let's look at the IPv4 configuration of your physical Linux machine.
+This time, we will keep addresses from the same range but change PC2's subnet mask.
 
-🧪 Run:
+PC1 has:
+
+`192.168.10.10/24`
+
+We will assign PC2:
+
+`192.168.10.200/25`
+
+Before testing, let's understand what changes.
+
+### Understanding the /25 mask
+
+The `/25` prefix corresponds to:
+
+`255.255.255.128`
+
+It divides the `192.168.10.0/24` network into two subnets:
+
+| Subnet | Full range | Broadcast |
+|---|---|---|
+| `192.168.10.0/25` | `.0` to `.127` | `.127` |
+| `192.168.10.128/25` | `.128` to `.255` | `.255` |
+
+The usable addresses are:
+
+- First subnet: `.1` to `.126`.
+- Second subnet: `.129` to `.254`.
+
+### What PC1 thinks
+
+PC1 uses `/24`.
+
+Its network is:
+
+`192.168.10.0/24`
+
+For PC1, addresses from `.0` to `.255` belong to its network.
+
+When it wants to reach `192.168.10.200`, it therefore considers PC2 to be on its local network.
+
+It will directly look for PC2's MAC address using ARP.
+
+### What PC2 thinks
+
+PC2 uses `/25`.
+
+Its network is:
+
+`192.168.10.128/25`
+
+For PC2, addresses in its network start at `.128`.
+
+However, PC1 has:
+
+`192.168.10.10`
+
+This address is outside PC2's network.
+
+PC2 therefore considers PC1 to belong to another network.
+
+Since no route to that network exists, PC2 cannot reply correctly.
+
+> [!IMPORTANT]
+> **We now have two machines that disagree about which network they belong to.**
+
+### Change PC2's subnet mask
+
+🧪 **Run:**
+
+```bash
+sudo ip -n pc2 addr flush dev eth0
+sudo ip -n pc2 addr add 192.168.10.200/25 dev eth0
+```
+
+### Test from PC1 to PC2
+
+🧪 **Run:**
+
+```bash
+sudo ip netns exec pc1 ping -c 4 192.168.10.200
+```
+
+Communication should fail.
+
+PC1 considers PC2 to be a local machine and sends its packets directly to it.
+
+However, PC2 considers PC1's address to belong to another network. It has no route to reply.
+
+👀 **Possible result:**
+
+```text
+From 192.168.10.10 icmp_seq=1 Destination Host Unreachable
+```
+
+The exact result may vary depending on the system's behavior.
+
+### Test from PC2 to PC1
+
+🧪 **Run:**
+
+```bash
+sudo ip netns exec pc2 ping -c 4 192.168.10.10
+```
+
+This time, you may get:
+
+```text
+ping: connect: Network is unreachable
+```
+
+Why?
+
+PC2 uses `/25` and knows its network:
+
+`192.168.10.128/25`
+
+PC1's address is `192.168.10.10`, which is outside this network.
+
+PC2 has no route that would allow it to reach PC1.
+
+### Fix the subnet mask
+
+We will put PC2 back into the same subnet as PC1.
+
+🧪 **Run:**
+
+```bash
+sudo ip -n pc2 addr flush dev eth0
+sudo ip -n pc2 addr add 192.168.10.20/24 dev eth0
+```
+
+Test one last time:
+
+```bash
+sudo ip netns exec pc1 ping -c 4 192.168.10.20
+```
+
+Communication should work.
+
+### What you should remember
+
+Two machines can have IP addresses that look similar but belong to different subnets because of their subnet masks.
+
+The subnet mask determines how each machine identifies its local network.
+
+IP configurations must therefore be consistent to allow proper communication.
+
+---
+
+# 🔎 TROUBLESHOOT — Calculate your own network configuration
+
+## 🔟 Calculate your computer's network address
+
+So far, we have used IP addresses chosen specifically for our lab.
+
+Now, we will examine the network configuration of your actual Linux computer.
+
+🧪 **Run:**
 
 ```bash
 ip a
 ```
 
-Find the network interface currently connected to your network.
+Find your main network interface, for example `wlp2s0` for Wi-Fi or `enp0s31f6` for Ethernet.
 
-Depending on your system, its name could look like:
-
-- `wlp2s0` for Wi-Fi.
-- `enp0s31f6` for Ethernet.
-
-You may see an output similar to:
+You should see a line similar to:
 
 ```text
 inet 192.168.1.20/24 brd 192.168.1.255 scope global wlp2s0
 ```
 
-Let's interpret it.
+The values will be different depending on your configuration.
 
-| Element | Value |
-|---|---|
-| IPv4 address | `192.168.1.20` |
-| Prefix | `/24` |
-| Subnet mask | `255.255.255.0` |
-| Network address | `192.168.1.0` |
-| Broadcast address | `192.168.1.255` |
+### Exercise: calculate before checking
 
-👁️ **Look at the IP address and prefix assigned to your interface.**
+Do not immediately look at the other information displayed by Linux.
 
-Try to calculate the network address and broadcast address yourself before checking the result.
+Using your IPv4 address and its prefix, try to determine:
 
-🧪 You can also inspect your routing table:
+1. Your subnet mask.
+2. Your network address.
+3. Your broadcast address.
+
+For example, if your address is:
+
+`192.168.1.20/24`
+
+You should find:
+
+- Subnet mask: `255.255.255.0`
+- Network address: `192.168.1.0`
+- Broadcast address: `192.168.1.255`
+
+Take your time and perform the calculations yourself.
+
+### Verify your results
+
+After completing your calculations, return to the information displayed by:
+
+```bash
+ip a
+```
+
+You can compare:
+
+- Your IP address and its prefix.
+- Your broadcast address, displayed after `brd`.
+- Your subnet mask, which you can derive from the prefix.
+
+To verify your network address, run:
 
 ```bash
 ip route
 ```
 
-You may see an entry similar to:
+You should see a line similar to:
 
 ```text
 192.168.1.0/24 dev wlp2s0 proto kernel scope link src 192.168.1.20
 ```
 
-This entry indicates that your machine considers `192.168.1.0/24` to be directly connected through `wlp2s0`.
+Here, `192.168.1.0/24` indicates the network directly connected to your interface.
 
-> [!NOTE]
-> Your interface name, IP address, and routing table may be different. That is normal.
->
-> The goal is to understand how to calculate the network information from your own configuration, rather than expecting your output to match the example exactly.
+The values and interface name may vary.
 
----
-
-## 🧹 11. Cleaning Up the Lab
-
-The namespaces, bridges, and virtual Ethernet interfaces created in this lab are temporary.
-
-They are not persistent configurations. They will disappear when the system reboots.
-
-You can simply restart your Linux machine to remove the lab environment.
+> [!IMPORTANT]
+> **The goal is to know how to calculate this information before asking Linux to display it for you.**
 
 ---
 
-## 🎓 Conclusion
+## 🧹 11. Clean up the lab
 
-In this lab, you learned how to:
+When you are finished, you can simply restart your Linux computer.
 
-- Create isolated Linux network environments.
-- Connect machines using virtual Ethernet interfaces and bridges.
-- Assign MAC addresses and IPv4 addresses.
-- Understand subnet masks and network boundaries.
-- Identify network and broadcast addresses.
-- Test communication between machines.
-- Understand the role of ARP in local communication.
-- Diagnose communication failures caused by incorrect IP addresses or subnet masks.
-
-Most importantly, you saw that having a physical or virtual connection between two machines is not enough. Their IP configuration must also be consistent.
-
-In the next lab, we will explore **routing and gateways** to understand how machines communicate across different IP networks.
+The namespaces, bridges, and veth interfaces created during this lab are temporary. They will disappear after a reboot unless you have configured them separately to persist.
 
 ---
 
-> **HEAVYLOCK**
->
-> Build locks. Learn how they break!
+# 🏁 Lab conclusion
+
+In this lab, you built three independent IPv4 networks containing nine machines.
+
+You learned that:
+
+- An IPv4 address identifies a machine at the IP layer.
+- The subnet mask determines which network an address belongs to.
+- The network address identifies a subnet.
+- The broadcast address allows communication with hosts on the subnet.
+- MAC addresses are necessary for Ethernet communication.
+- ARP discovers the MAC address corresponding to an IPv4 address on the local network.
+- Inconsistent IP configurations can prevent communication.
+- A router is necessary to connect different networks when no other route is available.
+
+You also learned how to deliberately introduce errors and understand their causes.
+
+In our next article, we will study IP routing and gateways to allow our three networks to communicate with each other.
+
+---
+
+**HEAVYLOCK — Build locks. Learn how they break!**
