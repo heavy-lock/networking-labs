@@ -1,5 +1,7 @@
 # HEAVYLOCK — Networking Labs
 
+<img src="lab-image.png" alt="LAB-HEAVYLOCK" width="950">
+
 > **Build locks. Learn how they break!**
 
 Hands-on Linux laboratories that go with the HEAVYLOCK networking articles on Dev.to.
