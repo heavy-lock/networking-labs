@@ -32,6 +32,7 @@ Language links are provided directly inside each laboratory README, allowing you
 |---|---|---|
 | [Understanding the TCP/IP Model](https://dev.to/heavy-lock/understanding-the-tcpip-model-how-do-machines-communicate-over-a-network-43d) | TCP/IP model, encapsulation, IP addresses, ports, TCP and UDP | [TCP/IP Lab](tcpip/README.md) |
 | [Understanding IPv4 addressing](https://dev.to/heavy-lock/understanding-ipv4-addressing-binary-subnet-masks-and-subnetting-5bi9) | IPv4 addresses, binary conversion, subnet masks, network and broadcast addresses, subnetting | [IPv4 addressing](ipv4-addressing/README.md) |
+| [Understanding NAT](https://dev.to/heavy-lock/nat-snat-dnat-pat-and-cgnat-explained-with-simple-networks-4h4k) | Private and public IP addresses, source NAT (SNAT), destination NAT (DNAT), PAT, port forwarding, and NAT troubleshooting | [IPv4 NAT](routing-and-nat/README.md) |
 
 **How to read this table:**
 
